@@ -4,7 +4,7 @@ Prepared from `a7bd4cfcc77f7d2912379cd0ceb7250b0cd4a483` in an isolated worktree
 
 ## What is ready
 
-`modules/ArcadePong/ArcadePong.Core.csproj` builds a package-free .NET 10 library with two small components:
+`modules/ArcadePong/ArcadePong.Core.csproj` builds a package-free .NET 11 library with two small components:
 
 - `PongSimulation`: autonomous local players, ball, two-digit scores, serve delay, pause and deterministic reset. `PongOptions` sets ball speed, paddle speed and seed at construction. Creating another simulation applies a new configuration and starts a new game.
 - `PongRasterizer`: court, paddles, ball, scores, serve indicator and pause symbol in a single reused **160 × 96 RGBA8** buffer (61,440 bytes). Origin is top left, stride is 640 bytes. No font, drawing framework, or GPU dependency. `Draw` overwrites the buffer; the consumer must finish copying/uploading before the next draw.
@@ -15,7 +15,7 @@ Steady update and raster paths allocate no managed memory. State has no history,
 
 ## Reproduce offline
 
-From the worktree root, with the already installed .NET 10 SDK:
+From the worktree root, with the already installed .NET 11 SDK:
 
 ```powershell
 .\check-arcade.ps1

@@ -20,7 +20,7 @@ The first real Vulkan preview used one PID, a 10 fps cap and a 13-second limit. 
 
 ## Reproduce without live access
 
-Build `modules/ArcadePongModule/ArcadePong.Module.csproj` in Release, then `scene/Scene.csproj -r win-x64`. Use the repository's .NET 10 SDK and existing dependencies. CPU checks are `check-arcade.ps1`, `screen-tests/ScreenModules.SelfTest.csproj` (arguments: real Pong module DLL, real Gaia module DLL), and the unchanged Gaia/clock module tests.
+Build `modules/ArcadePongModule/ArcadePong.Module.csproj` in Release, then `scene/Scene.csproj -r win-x64`. Use the repository's .NET 11 SDK and existing dependencies. CPU checks are `check-arcade.ps1`, `screen-tests/ScreenModules.SelfTest.csproj` (arguments: real Pong module DLL, real Gaia module DLL), and the unchanged Gaia/clock module tests.
 
 The isolated renderer accepts the explicit opt-in:
 

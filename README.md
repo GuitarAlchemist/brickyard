@@ -214,7 +214,7 @@ the plugin's version.
 
 ## Build from source
 
-You need the .NET 10 SDK and Go. `.\check-plugin.ps1` checks the plugin and the marketplace. `.\release.ps1` builds both parts and packs `dist\delta-<version>-win-x64.zip`. You
+You need the .NET 11 SDK and Go. `.\check-plugin.ps1` checks the plugin and the marketplace. `.\release.ps1` builds both parts and packs `dist\delta-<version>-win-x64.zip`. You
 can also build each part on its own: `go build` in `brain\`, and `dotnet build -c Release` in `scene\`. The scene
 needs no brain to run:
 
