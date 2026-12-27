@@ -80,16 +80,16 @@ utiliser une transformation hôte plutôt qu'un rebuild du maillage par frame.
 
 ## Vérification locale reproductible, sans réseau ni scène
 
-Depuis ce worktree, avec le SDK .NET 10 déjà installé :
+Depuis ce worktree, avec le SDK .NET 11 déjà installé :
 
 ```powershell
 dotnet restore module-mesh-tests/SceneModules.MeshSelfTest.csproj --source . -p:NuGetAudit=false -m:1
 dotnet build module-mesh-tests/SceneModules.MeshSelfTest.csproj --no-restore -m:1 -nodeReuse:false -p:UseSharedCompilation=false
-dotnet module-mesh-tests/bin/Debug/net10.0/SceneModules.MeshSelfTest.dll artifacts/planet-cpu.png artifacts/legacy/contracts-v1.dll
+dotnet module-mesh-tests/bin/Debug/net11.0/SceneModules.MeshSelfTest.dll artifacts/planet-cpu.png artifacts/legacy/contracts-v1.dll
 
 dotnet restore module-tests/SceneModules.SelfTest.csproj --source . -p:NuGetAudit=false -m:1
 dotnet build module-tests/SceneModules.SelfTest.csproj --no-restore -m:1 -nodeReuse:false -p:UseSharedCompilation=false
-dotnet module-tests/bin/Debug/net10.0/SceneModules.SelfTest.dll artifacts/legacy/v1.dll artifacts/legacy/v2.dll
+dotnet module-tests/bin/Debug/net11.0/SceneModules.SelfTest.dll artifacts/legacy/v1.dll artifacts/legacy/v2.dll
 ```
 
 Le second argument du nouveau selftest est optionnel et désigne la copie de l'ancien contrat.

@@ -1,6 +1,6 @@
 # Runs every check CI runs, in its order: the plugin and the scripts, the brain, the remote, the scene, the widgets and
 # the agents' office (check-widgets.ps1), check-ears-flag.ps1's self-test and dev-deploy.ps1's guard. CI runs this
-# script, so a green run here is a green run there. Needs Go, Node and the .NET 10 SDK on PATH; it names the one
+# script, so a green run here is a green run there. Needs Go, Node and the .NET 11 SDK on PATH; it names the one
 # missing.
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot

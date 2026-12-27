@@ -21,7 +21,7 @@ try {
 
     & dotnet build $tests -c Release --no-restore --nologo -v:q
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $exe = Join-Path $root 'widget-tests/bin/Release/net10.0/Widgets.SelfTest.exe'
+    $exe = Join-Path $root 'widget-tests/bin/Release/net11.0/Widgets.SelfTest.exe'
     & $exe --wall
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     & $exe (Join-Path $images '0.1.0/AgentOffice.Module.dll') (Join-Path $images '0.2.0/AgentOffice.Module.dll')
