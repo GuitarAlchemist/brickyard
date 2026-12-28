@@ -26,7 +26,8 @@ using System.Text.Json;
 // "devices", how many devices, such as the user's phone, listen to Delta through the gateway, which lights the phone
 // icon's screen; and "guests_hear", true while guests hear the room through the gateway's microphone, which the
 // guest badge says; and "version", the brain's, which the window's corner shows; and "gaia", how the bridge to Gaia
-// stands (offline, listening, connected or degraded), which her placard says. Each changes only what it names.
+// stands (offline, listening, connected or degraded), which her placard says, with "gaia_seen", when an agent last
+// listened for her, in Unix seconds, 0 or absent when the brain never saw one. Each changes only what it names.
 internal sealed class Link(Func<double> clock)
 {
     private const int MaxLine = 256 * 1024;
@@ -69,6 +70,7 @@ internal sealed class Link(Func<double> clock)
     private string version = ""; // the brain's version, as its hello line gives it
     private bool guestsHear; // whether guests hear the room, as the gateway last said
     private string gaia = "offline"; // how the bridge to Gaia stands, as the brain last said
+    private long gaiaSeen; // when an agent last listened for her, in Unix seconds, 0 when the brain never saw one
     private double micLevelAt = double.NegativeInfinity;
     private Television? tv; // the television, as the brain last said
     private int tvId; // counts its lines, so that the button and its card are drawn again for each
@@ -101,7 +103,7 @@ internal sealed class Link(Func<double> clock)
     internal sealed record Television(string On, bool Playing, string Ended, string[] Chromecasts, string Refused);
 
     // What one line changes; a null field is left as it was.
-    internal sealed record Change(string? State, float[] Envelope, string Cost, float? Context, bool? Compacting, string? Window = null, string? Mood = null, string? Shelf = null, string? Language = null, bool Hearts = false, string? Heard = null, string HeardTo = "", string[]? Pairing = null, double PairingSeconds = 0, double? Lease = null, bool? Mic = null, int? Guests = null, Invite? Invitation = null, float? MicLevel = null, int? Devices = null, string? Version = null, bool? GuestsHear = null, string? Gaia = null, Television? Tv = null);
+    internal sealed record Change(string? State, float[] Envelope, string Cost, float? Context, bool? Compacting, string? Window = null, string? Mood = null, string? Shelf = null, string? Language = null, bool Hearts = false, string? Heard = null, string HeardTo = "", string[]? Pairing = null, double PairingSeconds = 0, double? Lease = null, bool? Mic = null, int? Guests = null, Invite? Invitation = null, float? MicLevel = null, int? Devices = null, string? Version = null, bool? GuestsHear = null, string? Gaia = null, Television? Tv = null, long GaiaSeen = 0);
 
     // Takes what the brain asks of the window, on the link's threads.
     public Action<string>? Window { get; set; }
@@ -122,7 +124,7 @@ internal sealed class Link(Func<double> clock)
     // and the last invitation, its rows only while it serves, the seconds it still serves and its number; and how loud
     // the microphone is (0 without news), how many devices listen, the brain's version ("" before it says), and whether
     // guests hear the room.
-    internal readonly record struct Moment(string State, float Level, string Cost, float Context, bool Compacting, string Mood = "neutral", float Quiet = 0f, float Hearts = -1f, string Heard = "", string HeardTo = "", float HeardAge = -1f, int HeardId = 0, string[]? Pairing = null, float PairingLeft = -1f, int PairingId = 0, float Lease = 0f, float LeaseLength = 0f, bool MicOff = false, int Guests = 0, Invite? Invitation = null, float InvitationLeft = -1f, int InvitationId = 0, float MicLevel = 0f, int Devices = 0, string Version = "", bool GuestsHear = false, string Gaia = "offline", Television? Tv = null, int TvId = 0);
+    internal readonly record struct Moment(string State, float Level, string Cost, float Context, bool Compacting, string Mood = "neutral", float Quiet = 0f, float Hearts = -1f, string Heard = "", string HeardTo = "", float HeardAge = -1f, int HeardId = 0, string[]? Pairing = null, float PairingLeft = -1f, int PairingId = 0, float Lease = 0f, float LeaseLength = 0f, bool MicOff = false, int Guests = 0, Invite? Invitation = null, float InvitationLeft = -1f, int InvitationId = 0, float MicLevel = 0f, int Devices = 0, string Version = "", bool GuestsHear = false, string Gaia = "offline", Television? Tv = null, int TvId = 0, long GaiaSeen = 0);
 
     // Starts listening on 127.0.0.1, or says why it cannot.
     public string? Listen(int port)
@@ -162,7 +164,7 @@ internal sealed class Link(Func<double> clock)
             var lease = (float)Math.Max(0, leaseUntil - now);
             var serves = invitationId == 0 ? -1f : (float)Math.Max(0, invitationUntil - now);
             var invite = serves > 0f || invitation?.Rows is null ? invitation : invitation with { Rows = null };
-            return new Moment(state, level, cost, context, compacting, face, quiet, hearts, age >= 0f ? heardText : "", age >= 0f ? heardTo : "", age, heardId, left > 0f ? pairing : null, left, pairingId, lease, lease > 0f ? (float)leaseLength : 0f, micOff, now < guestsUntil ? guests : 0, invite, serves, invitationId, now - micLevelAt < MicLevelSeconds ? micLevel : 0f, devices, version, guestsHear, gaia, tv, tvId);
+            return new Moment(state, level, cost, context, compacting, face, quiet, hearts, age >= 0f ? heardText : "", age >= 0f ? heardTo : "", age, heardId, left > 0f ? pairing : null, left, pairingId, lease, lease > 0f ? (float)leaseLength : 0f, micOff, now < guestsUntil ? guests : 0, invite, serves, invitationId, now - micLevelAt < MicLevelSeconds ? micLevel : 0f, devices, version, guestsHear, gaia, tv, tvId, gaiaSeen);
         }
     }
 
@@ -460,6 +462,13 @@ internal sealed class Link(Func<double> clock)
                 }
             }
 
+            long gaiaSeen = 0;
+            if (gaia is not null && root.TryGetProperty("gaia_seen"u8, out var gs) && (gs.ValueKind != JsonValueKind.Number || !gs.TryGetInt64(out gaiaSeen) || gaiaSeen is < 0 or > 253_402_300_799))
+            {
+                error = "gaia_seen is a time in Unix seconds, 0 for never";
+                return null;
+            }
+
             Television? television = null;
             if (root.TryGetProperty("tv"u8, out var tvl) && (television = ParseTelevision(tvl)) is null)
             {
@@ -486,7 +495,7 @@ internal sealed class Link(Func<double> clock)
                     return null;
                 }
 
-                return new Change(null, [], "", context, compacting, window, mood, shelf, language, hearts, heard, heardTo, pairing, pairingSeconds, lease, mic, guests, invitation, micLevel, devices, version, guestsHear, gaia, television);
+                return new Change(null, [], "", context, compacting, window, mood, shelf, language, hearts, heard, heardTo, pairing, pairingSeconds, lease, mic, guests, invitation, micLevel, devices, version, guestsHear, gaia, television, gaiaSeen);
             }
 
             if (s.ValueKind != JsonValueKind.String)
@@ -536,7 +545,7 @@ internal sealed class Link(Func<double> clock)
                 }
             }
 
-            return new Change(state, envelope, cost, context, compacting, window, mood, shelf, language, hearts, heard, heardTo, pairing, pairingSeconds, lease, mic, guests, invitation, micLevel, devices, version, guestsHear, gaia, television);
+            return new Change(state, envelope, cost, context, compacting, window, mood, shelf, language, hearts, heard, heardTo, pairing, pairingSeconds, lease, mic, guests, invitation, micLevel, devices, version, guestsHear, gaia, television, gaiaSeen);
         }
         catch (JsonException ex)
         {
@@ -833,6 +842,10 @@ internal sealed class Link(Func<double> clock)
         Check(Parse("""{"language":"fr","gaia":"listening"}""", out _) is { Gaia: "listening" } && Parse("""{"gaia":"up"}""", out _) is null && Parse("""{"gaia":1}""", out _) is null, "gaia is one of four words, in the hello line too");
         link.Apply(new Change(null, [], "", null, null, Gaia: "connected"), 4400.0);
         Check(link.Read(4500.0) is { Gaia: "connected" }, "Gaia stays connected until the brain says otherwise");
+        Check(Parse("""{"gaia":"offline","gaia_seen":1798415340}""", out _) is { Gaia: "offline", GaiaSeen: 1798415340 } && Parse("""{"gaia":"offline","gaia_seen":"18:49"}""", out _) is null
+            && Parse("""{"gaia":"offline","gaia_seen":-1}""", out _) is null && Parse("""{"gaia":"offline"}""", out _) is { GaiaSeen: 0 }, "gaia_seen is a time, which an older brain leaves out");
+        link.Apply(new Change(null, [], "", null, null, Gaia: "offline", GaiaSeen: 1798415340), 4501.0);
+        Check(link.Read(4600.0) is { Gaia: "offline", GaiaSeen: 1798415340 }, "the bridge offline keeps when it was last held");
         WireSelfTest(Check, PairingLine(DemoPairing, "120"));
         var face = Tray.FaceRgba(64);
         int At(int x, int y) => ((y * 64) + x) * 4;
@@ -941,6 +954,7 @@ internal sealed class Link(Func<double> clock)
             if (change.Gaia is { } bridge)
             {
                 gaia = bridge;
+                gaiaSeen = change.GaiaSeen;
             }
 
             if (change.Version is { } brain)

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -167,7 +168,8 @@ func TestTheWindowShowsHowTheBridgeToGaiaStands(t *testing.T) {
 	now := time.Now()
 	s.asks.now = func() time.Time { return now }
 	shown := make(chan string, 8)
-	s.asks.shown = func(bridge string) { shown <- bridge }
+	var seen atomic.Int64
+	s.asks.shown = func(bridge string, at int64) { seen.Store(at); shown <- bridge }
 	expect := func(want string) {
 		t.Helper()
 		select {
@@ -197,8 +199,12 @@ func TestTheWindowShowsHowTheBridgeToGaiaStands(t *testing.T) {
 	now = now.Add(6 * time.Second)
 	s.asks.expire()
 	expect("degraded")
+	left := now.Unix()
 	cancel()
 	expect("offline")
+	if got := seen.Load(); got != left {
+		t.Errorf("the window hears an agent last listened at %d, want %d", got, left)
+	}
 	select {
 	case extra := <-shown:
 		t.Errorf("the window was told %s once more", extra)

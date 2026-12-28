@@ -2954,6 +2954,32 @@ whippings like brown plugs wider than the rope, carried past its end.
   `--rope-detail 0|1|2` holds every knot at one level. GPU times were not comparable this evening (three Ollama
   servers, Whisper and the live window on the same GPU, 14.7 of its 16 GB in use); the count is the measure.
 
+## Signs that can be read, and the relay's name on Gaia's placard (2026-12-27)
+
+The author asked: « peux tu ameliorer brickyard? », with a picture of the window: "Revert to v1.0" over the row above
+it, the desks' names blurred or cut, the small letters striped, Gaia "disconnected".
+
+- **Stripes.** `GaiaPresence.Letter` made each row of a letter's pixels a box, whose edges the Low shader rounds over a
+  pixel at least, so every row caught the light on its own. Letters are now flat rectangles lit evenly, rastered at 40
+  instead of 22, each run that goes on alike below taken once. The hall drawn for the check below goes from 101,920
+  triangles to 49,742, its office from 60,984 to 17,274.
+- **The version's rows.** A label was as wide as asked, whatever its height. `Letter` takes a height too, and the two
+  rows keep within their plates. Where to click, and what a click does, is unchanged.
+- **The office's names.** `OfficeModule.Lettered` letters a plate or a sign as large as it fits, on two lines when that
+  is clearly larger, each line cut at 18 characters on a desk. The widgets' budget of labels goes from 256 to 512, for
+  48 desks in 48 workspaces on two lines each.
+- **Gaia's placard.** "disconnected" only ever meant that no local agent listens to `/asks`. It now says "no relay",
+  with "since 18:49" once the brain has seen one: the brain sends `gaia_seen` beside `gaia`. An older window or brain
+  works with the new other one, without the time. The Gaia module is untouched, so its validation stands.
+- **Without ray queries, Low did not compile** (since the streets of Ottawa, 2026-11-17): `city()` and `outdoors()`
+  stood inside `#ifdef RAYS` and are called outside it. glslang refuses the old text without RAYS and takes the new one
+  with and without. `HallShell.SelfTest` now checks it.
+
+Checked on Linux: the brain's and the phone page's tests, the widget and office tests, `module-tests` with V1, V1.1 and
+V1.3 (85 ok), GaiaPresence's and HallShell's selftests and Link's lines on gaia, compiled on their own. The pictures are
+the repository's geometry and Low shader drawn by llvmpipe, without the scans or traced shadows, in Open Sans.
+*To verify* on Windows: the scene's build and selftest, and the look in the live window.
+
 ## Known problems
 
 - A guest whose network blocks all UDP has only relay candidates over TCP or TLS. The gateway leaves those out

@@ -439,6 +439,24 @@ static void Enclosures(Action<bool, string> check, string image)
     check(Plate("aaaa1111") != Plate("bbbb2222") && Plate("aaaa1111").StartsWith("ix") && Plate("bbbb2222").StartsWith("ix") && Plate("cccc3333") == "gaia",
         $"two sessions with one name keep distinct plates ({Plate("aaaa1111")}, {Plate("bbbb2222")}); a unique name stays as it is");
 
+    // Names lettered as large as they fit: a long one on two lines at its separator, within its plate or its board.
+    {
+        OfficeSession N(int i, string name, string title) => new($"n{i:d4}name", name, OfficeActivity.Idle, 1, $"nw-{i}", title, i);
+        office.Update(new("en", false, [N(1, "workshop-expedition", "Northern - Annex"), N(2, "mars", "Mars"), N(3, "abcdefghijklmnopqrstuvwxyz", "A1 · Service Counter"), N(4, "- -", "-")]));
+        var named = Widgets.Expand(office.Scene());
+        string[] Lines(string path) => [.. Find(named.Roots, path)?.Text.Select(t => t.Text) ?? []];
+        check(named.Valid && Lines("s-n0001name/plate") is ["workshop-", "expedition"] && Lines("s-n0002name/plate") is ["mars"]
+            && Lines("s-n0003name/plate") is ["abcdefghijklmnopq…"] && Lines("w-nw1") is ["Northern", "Annex"] && Lines("w-nw3") is ["A1 · Service", "Counter"],
+            $"a long name takes two lines at its separator, a short one stays on one ({string.Join(" / ", Lines("s-n0001name/plate"))}; {string.Join(" / ", Lines("w-nw1"))}; {string.Join(" / ", Lines("w-nw3"))})");
+        var texts = All(named.Roots).SelectMany(i => i.Widget.Name is "plate" or "sign" ? i.Text.Select(t => (i.Widget.Name, Text: t)) : []).ToList();
+        check(texts.All(x => x.Text.Width <= (x.Name == "sign" ? 0.271f : 0.251f) && MathF.Abs(x.Text.Centre.Y - (x.Name == "sign" ? 0.3f : 0f)) < 0.035f), "every line stays within its plate or its board");
+        office.Update(new("en", false, [.. Enumerable.Range(1, 48).Select(i => N(i, $"workshop-session-{i}", $"Workspace - number {i}"))]));
+        var full = Widgets.Expand(office.Scene());
+        check(full.Valid, $"48 names on two lines in 48 workspaces stay within the labels' budget{string.Concat(full.Problems.Take(2).Select(p => "; " + p))}");
+        office.Update(new("fr", false, sessions));
+    }
+
+
     // A sign per workspace, the sessions outside wmux after one of their own; round the ring from the first slot, each
     // workspace's sign then its stations, the workspaces in the order their sessions started, outside wmux last.
     var axis = new Vector2(-1.35f, -0.15f);

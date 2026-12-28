@@ -34,7 +34,8 @@ import (
 //
 // The window shows how the bridge to Gaia stands (bridge): offline while no agent listens to /asks; listening while
 // one does but Gaia has answered nothing yet, since an agent that listens proves no answer; connected once she
-// answered the latest request that ended; degraded when that one expired or could not be said.
+// answered the latest request that ended; degraded when that one expired or could not be said. With it goes when an
+// agent last listened, so that the placard says since when none does.
 const (
 	maxAsks       = 64
 	maxAskText    = 1000
@@ -66,14 +67,15 @@ type asks struct {
 	now   func() time.Time
 	say   func(text, by, mood, requestID string) (sayID int, err error) // the say tool's path (mcpServer.sayAs)
 	note  func(event string, fields map[string]any)                     // the journal, or nil
-	shown func(bridge string)                                           // the window's view of the bridge, at each change, or nil
+	shown func(bridge string, seen int64)                               // the window's view of the bridge, at each change, and when an agent last listened (Unix seconds, 0 for never), or nil
 
 	mu     sync.Mutex
 	n      int
 	all    map[string]*ask
 	order  []string // by age, for the bound
 	subs   map[chan []byte]bool
-	bridge string // the last one shown
+	bridge string    // the last one shown
+	seen   time.Time // when an agent last listened to /asks, as far as this brain knows
 
 	showing sync.Mutex
 }
@@ -108,9 +110,16 @@ func (a *asks) show() {
 	now := a.bridged()
 	changed := now != a.bridge
 	a.bridge = now
+	if len(a.subs) > 0 {
+		a.seen = a.now()
+	}
+	var seen int64
+	if !a.seen.IsZero() {
+		seen = a.seen.Unix()
+	}
 	a.mu.Unlock()
 	if changed && a.shown != nil {
-		a.shown(now)
+		a.shown(now, seen)
 	}
 }
 
@@ -388,6 +397,7 @@ func (a *asks) stream(w http.ResponseWriter, req *http.Request) {
 	defer func() {
 		a.mu.Lock()
 		delete(a.subs, ch)
+		a.seen = a.now()
 		a.mu.Unlock()
 		a.show()
 	}()

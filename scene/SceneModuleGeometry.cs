@@ -46,7 +46,7 @@ internal static class SceneModuleGeometry
                 throw new InvalidDataException("Invalid module box.");
             Boxes.Add(vertices, box.Centre, box.Size, new Finish(box.Color, (Material)box.Material));
         }
-        foreach (var text in visual.Text) Text(vertices, text with { Text = GaiaPresence.Bridged(text.Text, presentation.Bridge, presentation.Language) });
+        foreach (var text in visual.Text) Text(vertices, text with { Text = GaiaPresence.Bridged(text.Text, presentation.Bridge, presentation.Language, presentation.BridgeSince) });
 
         // This version is read from the code image loaded by the host, not supplied as cosmetic module text.
         var dark = new SN.Vector3(0.055f, 0.045f, 0.08f);
@@ -54,7 +54,7 @@ internal static class SceneModuleGeometry
         var blue = new SN.Vector3(0.2f, 0.55f, 1f);
         var green = new SN.Vector3(0.2f, 0.9f, 0.4f);
         Boxes.Add(vertices, new(0.49f, 0.166f, 0.37f), new(0.025f), presentation.ActiveSlot == "blue" ? blue : green);
-        Text(vertices, new(presentation.ActiveLabel, new(0.90f, 0.166f, 0.368f), 0.73f, new(0.84f, 0.76f, 1f)));
+        Text(vertices, new(presentation.ActiveLabel, new(0.90f, 0.169f, 0.368f), 0.73f, new(0.84f, 0.76f, 1f)), 0.080f);
         if (presentation.Available is { } available)
         {
             Boxes.Add(vertices, new(0.88f, 0.095f, 0.375f), new(0.98f, 0.06f, 0.025f), dark);
@@ -62,18 +62,18 @@ internal static class SceneModuleGeometry
             var label = available < presentation.Version
                 ? (presentation.Language == "fr" ? $"Revenir à v{available.ToString(2)}" : $"Revert to v{available.ToString(2)}")
                 : (presentation.Language == "fr" ? $"Gaia v{available.ToString(2)} disponible" : $"Gaia v{available.ToString(2)} available");
-            Text(vertices, new(label, new(0.91f, 0.095f, 0.395f), 0.86f, new(1f, 0.76f, 0.35f)));
+            Text(vertices, new(label, new(0.91f, 0.100f, 0.395f), 0.86f, new(1f, 0.76f, 0.35f)), Row);
         }
         else if (presentation.Error is not null)
         {
             var label = presentation.Language == "fr" ? "Mise à jour refusée" : "Update rejected";
-            Text(vertices, new(label, new(0.88f, 0.095f, 0.395f), 0.80f, new(1f, 0.5f, 0.4f)));
+            Text(vertices, new(label, new(0.88f, 0.100f, 0.395f), 0.80f, new(1f, 0.5f, 0.4f)), Row);
         }
         else if (presentation.Retired is { } retired)
         {
             Boxes.Add(vertices, new(0.49f, 0.095f, 0.395f), new(0.022f), presentation.ActiveSlot == "blue" ? green : blue);
             var label = presentation.Language == "fr" ? $"v{retired.ToString(2)} retirée" : $"v{retired.ToString(2)} retired";
-            Text(vertices, new(label, new(0.91f, 0.095f, 0.395f), 0.60f, new(0.6f)));
+            Text(vertices, new(label, new(0.91f, 0.100f, 0.395f), 0.60f, new(0.6f)), Row);
         }
         var preparation = presentation.PreparationLines;
         if (preparation.Length > 0)
@@ -138,11 +138,16 @@ internal static class SceneModuleGeometry
         }
     }
 
-    private static void Text(List<Vertex> vertices, ModuleText text)
+    // The height of a line on the version's lower row, whose plate is 0.060 m high, its letters about half of it. By its
+    // width alone, a text as short as "Revert to v1.0" came out twice as high as its plate, over the row above. The
+    // centres stand a little over the plates' own: letters sit low in their line, and the eye looks down on them.
+    private const float Row = 0.070f;
+
+    private static void Text(List<Vertex> vertices, ModuleText text, float height = float.PositiveInfinity)
     {
         if (text.Text.Length is < 1 or > 128 || text.Text.Any(char.IsControl) || !Point(text.Centre) || !float.IsFinite(text.Width) || text.Width is < 0.02f or > 2f || !Color(text.Color))
             throw new InvalidDataException("Invalid module label.");
-        GaiaPresence.Letter(vertices, text.Text, text.Centre, text.Width, new Finish(text.Color, Material.Matte));
+        GaiaPresence.Letter(vertices, text.Text, text.Centre, text.Width, new Finish(text.Color, Material.Matte), height: height);
     }
 
     private static bool Point(SN.Vector3 p) => float.IsFinite(p.X) && float.IsFinite(p.Y) && float.IsFinite(p.Z) && Math.Abs(p.X) < 16 && Math.Abs(p.Y) < 16 && Math.Abs(p.Z) < 16;

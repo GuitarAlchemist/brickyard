@@ -152,8 +152,9 @@ func runMCP(c mcpConfig) {
 	var devices atomic.Int64 // how many devices listen to Delta through the phone gateway (remote.go)
 	var gaia atomic.Value    // how the bridge to Gaia stands (ask.go)
 	gaia.Store("offline")
-	greet := func() { // what a window must know whatever it missed: its words (Words.cs), its two buttons, the phone, the version and Gaia
-		s.greet(map[string]any{"language": settingOf(m.languages()), "mic": !muted.Load(), "devices": devices.Load(), "version": version, "gaia": gaia.Load()})
+	var gaiaSeen atomic.Int64 // when an agent last listened for her, in Unix seconds, 0 for never
+	greet := func() {         // what a window must know whatever it missed: its words (Words.cs), its two buttons, the phone, the version and Gaia
+		s.greet(map[string]any{"language": settingOf(m.languages()), "mic": !muted.Load(), "devices": devices.Load(), "version": version, "gaia": gaia.Load(), "gaia_seen": gaiaSeen.Load()})
 	}
 	greet()
 	mo := &mouth{s: s, gate: &m.gate, mute: c.mute, queue: make(chan said, 32), record: m.note, lang: lang.code, langOf: m.spokenIn}
@@ -357,10 +358,11 @@ func runMCP(c mcpConfig) {
 		return id, err
 	}
 	m.followSay = rm.asks.said
-	rm.asks.shown = func(bridge string) {
+	rm.asks.shown = func(bridge string, seen int64) {
 		gaia.Store(bridge)
+		gaiaSeen.Store(seen)
 		greet()
-		s.send(map[string]any{"gaia": bridge})
+		s.send(map[string]any{"gaia": bridge, "gaia_seen": seen})
 		m.note("gaia", map[string]any{"bridge": bridge})
 	}
 	if c.hooks != "" {
