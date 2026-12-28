@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -232,5 +233,51 @@ func TestDeltaAsksWithinBounds(t *testing.T) {
 	}
 	if len(s.asks.all) != maxAsks || s.asks.all[first] != nil {
 		t.Errorf("the brain keeps %d requests, the first among them: %v", len(s.asks.all), s.asks.all[first] != nil)
+	}
+}
+
+// Before /asks is open the brain cannot tell whether an agent listens: its lines to the window leave the bridge out. Once
+// open it says that none does, once, which is then something it saw; an agent that listens first is not taken back.
+func TestTheWindowHearsOfTheBridgeOnlyOnceAnAgentCouldListen(t *testing.T) {
+	a := newAsks()
+	if line := withBridge(map[string]any{"language": "en"}, a.bridge, 0); len(line) != 1 {
+		t.Errorf("before /asks is open the window hears %v", line)
+	}
+
+	type said struct {
+		bridge string
+		seen   int64
+	}
+	got := make(chan said, 4)
+	a.shown = func(bridge string, seen int64) { got <- said{bridge, seen} }
+	h := &hooks{own: func() string { return "" }, logf: t.Logf, remote: &remote{secret: "s3cret", asks: a}, opened: a.show}
+	taken, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := taken.Addr().String()
+	go h.serve(addr) // the port is another program's: nobody could listen here yet
+	select {
+	case s := <-got:
+		t.Fatalf("with the port taken the window heard %v", s)
+	case <-time.After(300 * time.Millisecond):
+	}
+	taken.Close()
+	select {
+	case s := <-got:
+		if s != (said{"offline", 0}) {
+			t.Fatalf("once open the window heard %v", s)
+		}
+		if line := withBridge(map[string]any{}, s.bridge, s.seen); line["gaia"] != "offline" || line["gaia_seen"] != int64(0) {
+			t.Errorf("the line says %v", line)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("once open the window heard nothing")
+	}
+	a.show()
+	select {
+	case s := <-got:
+		t.Errorf("the window was told %v once more", s)
+	default:
 	}
 }

@@ -2964,13 +2964,14 @@ it, the desks' names blurred or cut, the small letters striped, Gaia "disconnect
   instead of 22, each run that goes on alike below taken once. The hall drawn for the check below goes from 101,920
   triangles to 49,742, its office from 60,984 to 17,274.
 - **The version's rows.** A label was as wide as asked, whatever its height. `Letter` takes a height too, and the two
-  rows keep within their plates. Where to click, and what a click does, is unchanged.
+  rows keep within their plates. Where to click, and what a click does, is unchanged. Its line's height was not enough:
+  see « What the first review found » below.
 - **The office's names.** `OfficeModule.Lettered` letters a plate or a sign as large as it fits, on two lines when that
   is clearly larger, each line cut at 18 characters on a desk. The widgets' budget of labels goes from 256 to 512, for
   48 desks in 48 workspaces on two lines each.
 - **Gaia's placard.** "disconnected" only ever meant that no local agent listens to `/asks`. It now says "no relay",
-  with "since 18:49" once the brain has seen one: the brain sends `gaia_seen` beside `gaia`. An older window or brain
-  works with the new other one, without the time. The Gaia module is untouched, so its validation stands.
+  with when one was last there: the brain sends `gaia_seen` beside `gaia`. An older window or brain works with the new
+  other one, without the time. The Gaia module is untouched, so its validation stands.
 - **Without ray queries, Low did not compile** (since the streets of Ottawa, 2026-11-17): `city()` and `outdoors()`
   stood inside `#ifdef RAYS` and are called outside it. glslang refuses the old text without RAYS and takes the new one
   with and without. `HallShell.SelfTest` now checks it.
@@ -2979,6 +2980,26 @@ Checked on Linux: the brain's and the phone page's tests, the widget and office 
 V1.3 (85 ok), GaiaPresence's and HallShell's selftests and Link's lines on gaia, compiled on their own. The pictures are
 the repository's geometry and Low shader drawn by llvmpipe, without the scans or traced shadows, in Open Sans.
 *To verify* on Windows: the scene's build and selftest, and the look in the live window.
+
+**What the first review found** (Gaia, on a0178d5: held), and what changed:
+
+- **A state nobody had observed.** The window started "offline" before any brain had said so, and stayed "connected"
+  after the brain's connection ended. The bridge is now `unknown` until the brain on the line says how it stands, and
+  again once that connection ends, by a close or a reset (`Link.Released`); an older connection's end does not undo
+  what a newer brain said, nor does a probe's, a web page's or another caller's. The brain said "offline" too before
+  `/asks` was open, when no agent could have listened: it now leaves the bridge out until then (`withBridge`,
+  `hooks.opened`). So the placard keeps three things apart: "state unknown", "no relay" (a brain looked and saw none),
+  and "last seen 18:49", which a restarted brain does not take back. The built-in presence, drawn when no module loads,
+  follows the same states.
+- **Labels that were not measured.** Heights were a line's box, and widths an estimate, neither of which says where the
+  letters are. Measured corner by corner, "Gaia — no relay" passed 8 to 10 mm under its plate. `Lettering` now holds a
+  label's ink within its plate and clear of the line next to it. `SceneModuleGeometry.SelfTest` checks the compiled
+  vertices of 102 labels, and widget-tests every desk's name and workspace's sign in place in the tower, in English and
+  French, on one line and two: they face out, in front of their plate, within its edges. The desks' and signs' names
+  were within theirs already. Both use the window's own font, so on Windows they measure Segoe UI.
+
+Checked on Linux with Selawik, Microsoft's open font of Segoe UI's metrics, and with Open Sans. *To verify*: both on
+Windows, and a capture before and after in the live window, in Low and without ray queries.
 
 ## Known problems
 

@@ -28,7 +28,9 @@ using System.Text.Json;
 // guest badge says; and "version", the brain's, which the window's corner shows; and "gaia", how the bridge to Gaia
 // stands (offline, listening, connected or degraded), which her placard says, with "gaia_seen", when an agent last
 // listened for her, in Unix seconds, 0 or absent when the brain never saw one. Each changes only what it names.
-internal sealed class Link(Func<double> clock)
+// The bridge is what the brain on the line says: unknown before one says it, and again once that one's connection ends,
+// whatever it said last; when an agent was last there is kept (Released).
+internal sealed class Link(Func<double> clock, Func<long>? unixNow = null)
 {
     private const int MaxLine = 256 * 1024;
     private const int MaxEnvelope = 30_000; // ten minutes in 20 ms steps
@@ -69,8 +71,9 @@ internal sealed class Link(Func<double> clock)
     private int devices; // how many devices listen to Delta through the gateway
     private string version = ""; // the brain's version, as its hello line gives it
     private bool guestsHear; // whether guests hear the room, as the gateway last said
-    private string gaia = "offline"; // how the bridge to Gaia stands, as the brain last said
-    private long gaiaSeen; // when an agent last listened for her, in Unix seconds, 0 when the brain never saw one
+    private string gaia = "unknown"; // how the bridge to Gaia stands, as the brain on the line says, or unknown
+    private long gaiaSeen; // when an agent last listened for her, in Unix seconds, 0 when no brain ever saw one
+    private NetworkStream? gaiaFrom; // the connection that said so, whose end makes it unknown
     private double micLevelAt = double.NegativeInfinity;
     private Television? tv; // the television, as the brain last said
     private int tvId; // counts its lines, so that the button and its card are drawn again for each
@@ -124,7 +127,7 @@ internal sealed class Link(Func<double> clock)
     // and the last invitation, its rows only while it serves, the seconds it still serves and its number; and how loud
     // the microphone is (0 without news), how many devices listen, the brain's version ("" before it says), and whether
     // guests hear the room.
-    internal readonly record struct Moment(string State, float Level, string Cost, float Context, bool Compacting, string Mood = "neutral", float Quiet = 0f, float Hearts = -1f, string Heard = "", string HeardTo = "", float HeardAge = -1f, int HeardId = 0, string[]? Pairing = null, float PairingLeft = -1f, int PairingId = 0, float Lease = 0f, float LeaseLength = 0f, bool MicOff = false, int Guests = 0, Invite? Invitation = null, float InvitationLeft = -1f, int InvitationId = 0, float MicLevel = 0f, int Devices = 0, string Version = "", bool GuestsHear = false, string Gaia = "offline", Television? Tv = null, int TvId = 0, long GaiaSeen = 0);
+    internal readonly record struct Moment(string State, float Level, string Cost, float Context, bool Compacting, string Mood = "neutral", float Quiet = 0f, float Hearts = -1f, string Heard = "", string HeardTo = "", float HeardAge = -1f, int HeardId = 0, string[]? Pairing = null, float PairingLeft = -1f, int PairingId = 0, float Lease = 0f, float LeaseLength = 0f, bool MicOff = false, int Guests = 0, Invite? Invitation = null, float InvitationLeft = -1f, int InvitationId = 0, float MicLevel = 0f, int Devices = 0, string Version = "", bool GuestsHear = false, string Gaia = "unknown", Television? Tv = null, int TvId = 0, long GaiaSeen = 0);
 
     // Starts listening on 127.0.0.1, or says why it cannot.
     public string? Listen(int port)
@@ -686,6 +689,7 @@ internal sealed class Link(Func<double> clock)
         Courses.SelfTest(Check);
         Notes.SelfTest(Check);
         GaiaPresence.SelfTest(Check);
+        SceneModuleGeometry.SelfTest(Check);
         SceneModulePicking.SelfTest(Check);
         FreeCamera.SelfTest(Check);
         KnotFloor.SelfTest(Check);
@@ -841,11 +845,17 @@ internal sealed class Link(Func<double> clock)
         Check(Parse("""{"guests":1,"guests_hear":true}""", out _) is { Guests: 1, GuestsHear: true } && Parse("""{"guests_hear":"yes"}""", out _) is null, "guests_hear is true or false");
         Check(Parse("""{"language":"fr","gaia":"listening"}""", out _) is { Gaia: "listening" } && Parse("""{"gaia":"up"}""", out _) is null && Parse("""{"gaia":1}""", out _) is null, "gaia is one of four words, in the hello line too");
         link.Apply(new Change(null, [], "", null, null, Gaia: "connected"), 4400.0);
-        Check(link.Read(4500.0) is { Gaia: "connected" }, "Gaia stays connected until the brain says otherwise");
+        Check(link.Read(4500.0) is { Gaia: "connected" }, "Gaia stays connected until the brain says otherwise, or its connection ends");
+        Check(new Link(() => 0).Read(0) is { Gaia: "unknown", GaiaSeen: 0 } && Parse("""{"gaia":"unknown"}""", out _) is null, "before any brain, the bridge is unknown, which only the window says");
         Check(Parse("""{"gaia":"offline","gaia_seen":1798415340}""", out _) is { Gaia: "offline", GaiaSeen: 1798415340 } && Parse("""{"gaia":"offline","gaia_seen":"18:49"}""", out _) is null
             && Parse("""{"gaia":"offline","gaia_seen":-1}""", out _) is null && Parse("""{"gaia":"offline"}""", out _) is { GaiaSeen: 0 }, "gaia_seen is a time, which an older brain leaves out");
         link.Apply(new Change(null, [], "", null, null, Gaia: "offline", GaiaSeen: 1798415340), 4501.0);
         Check(link.Read(4600.0) is { Gaia: "offline", GaiaSeen: 1798415340 }, "the bridge offline keeps when it was last held");
+        link.Apply(new Change(null, [], "", null, null, Gaia: "offline"), 4601.0);
+        link.Apply(new Change(null, [], "", null, null, Gaia: "offline", GaiaSeen: 1798411740), 4602.0);
+        Check(link.Read(4700.0) is { Gaia: "offline", GaiaSeen: 1798415340 }, "a brain started later, which saw no agent yet or an earlier one, does not take that moment back");
+        link.Apply(new Change(null, [], "", null, null, Gaia: "offline", GaiaSeen: 253_402_300_799), 4701.0);
+        Check(link.Read(4800.0) is { GaiaSeen: 1798415340 }, "nor does a time to come");
         WireSelfTest(Check, PairingLine(DemoPairing, "120"));
         var face = Tray.FaceRgba(64);
         int At(int x, int y) => ((y * 64) + x) * 4;
@@ -915,9 +925,75 @@ internal sealed class Link(Func<double> clock)
         }
 
         check(greeted && told && back == "{\"shelf\":\"open\"}", "the window still answers the brain after a probe and a web page connected");
+        GaiaWireSelfTest(check);
     }
 
-    internal void Apply(Change change, double at)
+    // Gaia's bridge over real connections: before any brain, at its hello, at its end, however it ends, and at the next
+    // brain's. What the window says must be what a brain on the line says, or that it does not know.
+    internal static void GaiaWireSelfTest(Action<bool, string> check)
+    {
+        var free = new TcpListener(IPAddress.Loopback, 0);
+        free.Start();
+        var port = ((IPEndPoint)free.LocalEndpoint).Port;
+        free.Stop();
+        var wall = 1798415340L;
+        var wire = new Link(() => 1.0, () => Volatile.Read(ref wall));
+        check(wire.Listen(port) is null, "the link listens on a free port, for Gaia's bridge");
+        bool Shows(string gaia, long seen) => SpinWait.SpinUntil(() => wire.Read(2.0) is var m && m.Gaia == gaia && m.GaiaSeen == seen, 3000);
+        TcpClient Brain(string line)
+        {
+            var c = new TcpClient("127.0.0.1", port);
+            c.GetStream().Write(Encoding.UTF8.GetBytes(line + "\n"));
+            return c;
+        }
+
+        check(Shows("unknown", 0), "no brain yet: the bridge is unknown, not offline");
+        var brain = Brain("""{"language":"en","version":"dev-gaia"}""");
+        check(SpinWait.SpinUntil(() => wire.Read(2.0).Version == "dev-gaia", 3000) && Shows("unknown", 0), "a brain that says nothing of the bridge leaves it unknown");
+        brain.GetStream().Write("{\"gaia\":\"offline\",\"gaia_seen\":0}\n"u8);
+        check(Shows("offline", 0), "the brain looked and saw no relay: offline, never seen");
+        brain.GetStream().Write("{\"gaia\":\"connected\",\"gaia_seen\":1798415000}\n"u8);
+        check(Shows("connected", 1798415000), "the relay is there");
+
+        using (new TcpClient("127.0.0.1", port))
+        {
+        }
+
+        using (Brain("POST / HTTP/1.1"))
+        {
+        }
+
+        using (Brain("""{"mic_level":0.1}"""))
+        {
+        }
+
+        Thread.Sleep(300);
+        check(Shows("connected", 1798415000), "a probe, a web page or another caller that comes and goes changes nothing of it");
+
+        brain.Dispose(); // its end, as a brain that stops closes it
+        check(Shows("unknown", 1798415340), "the brain's end: unknown, no longer connected, the relay last seen then");
+
+        brain = Brain("""{"language":"en","version":"dev-gaia-2","gaia":"offline","gaia_seen":0}""");
+        check(Shows("offline", 1798415340), "a brain started again: offline, as it sees, the relay last seen kept");
+        brain.GetStream().Write("{\"gaia\":\"listening\",\"gaia_seen\":1798415400}\n"u8);
+        check(Shows("listening", 1798415400), "the relay comes back");
+        Volatile.Write(ref wall, 1798415500);
+        brain.LingerState = new LingerOption(true, 0); // a reset, as a killed brain's
+        brain.Dispose();
+        check(Shows("unknown", 1798415500), "a brain killed: unknown too");
+
+        // The next brain is on the line before the last one's end is read: that end is not its own.
+        var old = Brain("""{"gaia":"connected","gaia_seen":1798415500}""");
+        check(Shows("connected", 1798415500), "a brain again");
+        using var next = Brain("""{"gaia":"offline","gaia_seen":1798415500}""");
+        check(Shows("offline", 1798415500), "a second brain says how it stands now");
+        old.Dispose();
+        Thread.Sleep(300);
+        check(Shows("offline", 1798415500), "the first one's end leaves what the second said");
+    }
+
+    // from: the connection the line came on, or null in a check.
+    internal void Apply(Change change, double at, NetworkStream? from = null)
     {
         lock (gate)
         {
@@ -954,7 +1030,11 @@ internal sealed class Link(Func<double> clock)
             if (change.Gaia is { } bridge)
             {
                 gaia = bridge;
-                gaiaSeen = change.GaiaSeen;
+                gaiaFrom = from;
+                if (change.GaiaSeen <= UnixNow() + 60)
+                {
+                    gaiaSeen = Math.Max(gaiaSeen, change.GaiaSeen);
+                }
             }
 
             if (change.Version is { } brain)
@@ -1154,7 +1234,7 @@ internal sealed class Link(Func<double> clock)
 
                         if (Parse(text, out var error) is { } change)
                         {
-                            Apply(change, clock());
+                            Apply(change, clock(), stream);
                         }
                         else
                         {
@@ -1175,9 +1255,32 @@ internal sealed class Link(Func<double> clock)
                     {
                         talking = null;
                     }
+
+                    Released(stream);
                 }
             }
         }
+    }
+
+    private long UnixNow() => unixNow?.Invoke() ?? DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+    // A connection ended, the caller holding gate. When it is the one that said how the bridge stands, nobody measures
+    // that any more: it is unknown, not what was last said, and not offline, which only a brain can see. An agent the
+    // brain held to until then was there until then.
+    private void Released(NetworkStream stream)
+    {
+        if (gaiaFrom != stream)
+        {
+            return;
+        }
+
+        if (gaia is "listening" or "connected" or "degraded")
+        {
+            gaiaSeen = Math.Max(gaiaSeen, UnixNow());
+        }
+
+        gaia = "unknown";
+        gaiaFrom = null;
     }
 
     private static bool IsObject(string text)

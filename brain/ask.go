@@ -74,7 +74,7 @@ type asks struct {
 	all    map[string]*ask
 	order  []string // by age, for the bound
 	subs   map[chan []byte]bool
-	bridge string    // the last one shown
+	bridge string    // the last one shown, "" before the first
 	seen   time.Time // when an agent last listened to /asks, as far as this brain knows
 
 	showing sync.Mutex
@@ -83,7 +83,16 @@ type asks struct {
 func newAsks() *asks {
 	b := make([]byte, 6)
 	rand.Read(b)
-	return &asks{brain: hex.EncodeToString(b), now: time.Now, all: map[string]*ask{}, bridge: "offline"}
+	return &asks{brain: hex.EncodeToString(b), now: time.Now, all: map[string]*ask{}}
+}
+
+// withBridge adds how the bridge to Gaia stands to a line for the window, and leaves it out while this brain cannot
+// tell, before /asks is open: the window then says that it does not know (Link.cs), not that no agent listens.
+func withBridge(event map[string]any, bridge string, seen int64) map[string]any {
+	if bridge != "" {
+		event["gaia"], event["gaia_seen"] = bridge, seen
+	}
+	return event
 }
 
 // bridged is how the bridge to Gaia stands, as the window shows it. The caller holds mu.

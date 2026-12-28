@@ -4602,7 +4602,7 @@ internal static unsafe class Stage
                 if (gaiaModule is not null)
                 {
                     gaiaModule.Bridge = moment.Gaia;
-                    gaiaModule.BridgeSince = moment.Gaia == "offline" ? GaiaPresence.Since(moment.GaiaSeen, DateTimeOffset.Now) : "";
+                    gaiaModule.BridgeSeen = moment.Gaia is "offline" or "unknown" ? GaiaPresence.Seen(moment.GaiaSeen, DateTimeOffset.Now, Words.Language) : "";
                 }
 
                 gaiaModule?.Advance(Words.Language);
@@ -4783,7 +4783,7 @@ internal static unsafe class Stage
                     if (gaiaModule.Surface.Turning is { } planet)
                         Draw(cb, layout, planet, new Push(GaiaTurn.World(gaiaModule.Surface.Centre, gaiaTurns.GetValueOrDefault(GaiaTurn.Key)), viewProj, default));
                 }
-                else if (gaiaFallback is not null) Draw(cb, layout, gaiaFallback[GaiaPresence.Status], new Push(SN.Matrix4x4.Identity, viewProj, default));
+                else if (gaiaFallback is not null) Draw(cb, layout, gaiaFallback[GaiaPresence.Label(moment.Gaia, Words.Language)], new Push(SN.Matrix4x4.Identity, viewProj, default));
                 for (var i = 0; i < parts.Length; i++)
                 {
                     Draw(cb, layout, parts[i], new Push(worlds[i], viewProj, glows[i]));

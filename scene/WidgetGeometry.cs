@@ -2,7 +2,8 @@ using Delta.SceneModules;
 using SN = System.Numerics;
 
 // A widget instance's own boxes and labels as one mesh's vertices, in the instance's frame: the boxes as the robot's are
-// drawn (Boxes.Add, with the Low shader's rounded edges and the box's material), the labels as Gaia's, in shallow boxes.
+// drawn (Boxes.Add, with the Low shader's rounded edges and the box's material), the labels as Gaia's, each within
+// its plate and clear of the line above or below it (Lettering).
 // Widgets.Expand has already checked every shape.
 internal static class WidgetGeometry
 {
@@ -16,7 +17,7 @@ internal static class WidgetGeometry
 
         foreach (var text in instance.Text)
         {
-            GaiaPresence.Letter(vertices, text.Text, text.Centre, text.Width, new Finish(text.Color, Material.Matte));
+            GaiaPresence.Letter(vertices, Lettering.Label(instance, text), new Finish(text.Color, Material.Matte));
         }
 
         // Surfaces as they are: each corner keeps its own normal and colour, so that a rope reads round and a sheet of

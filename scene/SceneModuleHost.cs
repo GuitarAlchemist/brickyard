@@ -36,8 +36,8 @@ internal sealed record ModulePresentation(Version Version, Version? Available, s
     public bool Validated { get; init; }
     public IReadOnlyDictionary<string, string>? Preparation { get; init; }
     public DateTimeOffset CurrentUtc { get; init; } = DateTimeOffset.UtcNow;
-    public string Bridge { get; init; } = "offline"; // how the bridge to Gaia stands, as the brain says (GaiaPresence.Bridged)
-    public string BridgeSince { get; init; } = ""; // since when it is gone, as the placard writes it (GaiaPresence.Since)
+    public string Bridge { get; init; } = "unknown"; // how the bridge to Gaia stands, as the brain says, or unknown (GaiaPresence.Bridged)
+    public string BridgeSeen { get; init; } = ""; // when a relay was last there, as the placard writes it (GaiaPresence.Seen)
     public string[] PreparationLines
     {
         get
@@ -379,16 +379,16 @@ internal sealed class SceneModuleHost<TSurface> : IDisposable where TSurface : c
 
     // A module's frame and its optional triangles, already copied and checked, made into one surface.
     private TSurface Build(LoadedSceneModule module, ModulePresentation presentation) =>
-        createSurface(module.Render(), module.RenderTriangles(), presentation with { Bridge = Bridge, BridgeSince = BridgeSince });
+        createSurface(module.Render(), module.RenderTriangles(), presentation with { Bridge = Bridge, BridgeSeen = BridgeSeen });
 
-    // How the bridge to Gaia stands, as the brain last said; a change rebuilds the surface at the next Advance.
-    public string Bridge { get; set; } = "offline";
-    public string BridgeSince { get; set; } = "";
+    // How the bridge to Gaia stands, as the brain on the line says, or unknown; a change rebuilds the surface at the next Advance.
+    public string Bridge { get; set; } = "unknown";
+    public string BridgeSeen { get; set; } = "";
 
     private string Key(string language) => Key(language, DateTimeOffset.UtcNow);
 
     private string Key(string language, DateTimeOffset currentUtc) =>
-        $"{language}|{Available?.Sha256}|{Error}|{IsValidated}|{preparationRevision}|ottawa-paris-clock-v2|{Bridge}|{BridgeSince}|{(preparationData is null ? 0 : currentUtc.UtcTicks / TimeSpan.TicksPerMinute)}";
+        $"{language}|{Available?.Sha256}|{Error}|{IsValidated}|{preparationRevision}|ottawa-paris-clock-v2|{Bridge}|{BridgeSeen}|{(preparationData is null ? 0 : currentUtc.UtcTicks / TimeSpan.TicksPerMinute)}";
 
     private void PollPreparation()
     {

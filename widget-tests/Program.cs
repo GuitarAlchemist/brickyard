@@ -450,6 +450,7 @@ static void Enclosures(Action<bool, string> check, string image)
             $"a long name takes two lines at its separator, a short one stays on one ({string.Join(" / ", Lines("s-n0001name/plate"))}; {string.Join(" / ", Lines("w-nw1"))}; {string.Join(" / ", Lines("w-nw3"))})");
         var texts = All(named.Roots).SelectMany(i => i.Widget.Name is "plate" or "sign" ? i.Text.Select(t => (i.Widget.Name, Text: t)) : []).ToList();
         check(texts.All(x => x.Text.Width <= (x.Name == "sign" ? 0.271f : 0.251f) && MathF.Abs(x.Text.Centre.Y - (x.Name == "sign" ? 0.3f : 0f)) < 0.035f), "every line stays within its plate or its board");
+        Letters(check, office, N);
         office.Update(new("en", false, [.. Enumerable.Range(1, 48).Select(i => N(i, $"workshop-session-{i}", $"Workspace - number {i}"))]));
         var full = Widgets.Expand(office.Scene());
         check(full.Valid, $"48 names on two lines in 48 workspaces stay within the labels' budget{string.Concat(full.Problems.Take(2).Select(p => "; " + p))}");
@@ -1074,6 +1075,82 @@ static bool Collected(WeakReference reference)
 static IEnumerable<WidgetInstance> All(IEnumerable<WidgetInstance> roots) => roots.SelectMany(r => All(r.Children).Prepend(r));
 static WidgetInstance? Find(IEnumerable<WidgetInstance> roots, string path) => All(roots).FirstOrDefault(i => i.Path == path);
 static bool Near(Vector3 a, Vector3 b) => Vector3.Distance(a, b) < 1e-4f;
+
+// The office's names as the window draws them, corner by corner, in the frame of the desk or the board they are written
+// on, wherever its station stands and turns in the tower: in front of the plate, facing out with it, within its edges,
+// and the first line clear of the second. The font is Windows' own (scene/Splash.cs), so elsewhere this says that it
+// measured nothing.
+static void Letters(Action<bool, string> check, IOfficeModule office, Func<int, string, string, OfficeSession> session)
+{
+    if (Splash.Text("Ag", 40, out _, out _, true) is null)
+    {
+        Console.WriteLine("WIDGET TEST not measured: the names' real letters, which need Windows' own font");
+        return;
+    }
+
+    (string Name, string Title)[] names =
+    [
+        ("workshop-expedition", "Northern - Annex"), ("mars", "Mars"), ("abcdefghijklmnopqrstuvwxyz", "A1 · Service Counter"), ("- -", "-"), ("jjj-ggg", "Équipe - Été"),
+        ("gestion-des-fenêtres", "Révision générale - Qualité"), ("WWWWWWWWWWWWWWWWWWWWWW", "MMMMMMMM - WWWWWWWW"), ("illimité-illisible", "ijl - ijl"), ("ÀÉÎÔÛ-çgjpqy", "ÇA - gj"),
+        ("i", "l"), ("0123456789-0123456789", "2026-12-27 - 18:49"), ("a (copy) [2] {x}", "“quoted” & <more>"), ("review/feature_long.name", "Ateliers · Pièces jointes et réglages de la grande fenêtre"),
+    ];
+    var wrong = new List<string>();
+    int plates = 0, signs = 0, two = 0;
+    var tightest = (Edge: float.PositiveInfinity, Gap: float.PositiveInfinity, Name: "", Pair: "");
+    foreach (var language in new[] { "en", "fr" })
+    foreach (var copies in new[] { 1, 3 }) // one ring, then several, on higher and smaller steps
+    {
+        office.Update(new(language, false, [.. Enumerable.Range(0, names.Length * copies).Select(i => session(i + 1, names[i % names.Length].Name, names[i % names.Length].Title))]));
+        var tree = Widgets.Expand(office.Scene());
+        if (!tree.Valid) wrong.Add($"the office does not expand: {tree.Problems[0]}");
+        void Visit(WidgetInstance at, Matrix4x4 world, Matrix4x4? desk)
+        {
+            world = at.Local * world;
+            foreach (var child in at.Children.Where(c => c.Widget.Name == "desk")) desk = child.Local * world;
+            if (at.Widget.Name is "plate" or "sign" && at.Text.Count > 0)
+            {
+                var sign = at.Widget.Name == "sign";
+                var on = sign ? world : desk!.Value;
+                // The desk's front panel, and the sign's board, as the module makes them.
+                var (middle, half, face) = sign ? (0.3f, new Vector2(0.15f, 0.065f), 0.006f) : (0.2f, new Vector2(0.14f, 0.085f), 0.09f);
+                Matrix4x4.Invert(on, out var back);
+                if (sign) signs++; else plates++;
+                if (at.Text.Count > 1) two++;
+                var label = string.Join(" / ", at.Text.Select(t => t.Text));
+                var above = float.PositiveInfinity;
+                foreach (var text in at.Text)
+                {
+                    var quads = Lettering.Label(at, text) ?? [];
+                    if (quads.Count == 0) wrong.Add($"{label}: nothing lettered");
+                    var corners = quads.SelectMany(q => new[] { q.A, q.B, q.C, q.D }).Select(p => Vector3.Transform(Vector3.Transform(p, world), back)).ToList();
+                    for (var i = 0; i + 3 < corners.Count; i += 4)
+                    {
+                        // Both triangles as drawn, a b c and a c d, face away from the plate, on which they lie flat.
+                        foreach (var n in new[] { Vector3.Cross(corners[i + 1] - corners[i], corners[i + 2] - corners[i]), Vector3.Cross(corners[i + 2] - corners[i], corners[i + 3] - corners[i]) })
+                            if (!(Vector3.Normalize(n).Z > 0.999f)) { wrong.Add($"{label}: a letter does not face out of its plate"); i = corners.Count; break; }
+                    }
+
+                    if (corners.Count == 0) continue;
+                    var (low, high) = (corners.Min(p => p.Y), corners.Max(p => p.Y));
+                    var edge = MathF.Min(MathF.Min(low - (middle - half.Y), middle + half.Y - high), half.X - corners.Max(p => MathF.Abs(p.X)));
+                    if (edge < tightest.Edge) tightest = (edge, tightest.Gap, label, tightest.Pair);
+                    if (edge < 0.003f - 1e-4f) wrong.Add($"{label}: {edge * 1000:F1} mm from its plate's edge");
+                    if (corners.Any(p => p.Z < face + 0.0005f || p.Z > face + 0.006f)) wrong.Add($"{label}: not just in front of its plate");
+                    if (above - high < tightest.Gap) tightest = (tightest.Edge, above - high, tightest.Name, label);
+                    if (above - high < -1e-5f) wrong.Add($"{label}: its lines cross by {(high - above) * 1000:F1} mm");
+                    above = low;
+                }
+            }
+
+            foreach (var child in at.Children) Visit(child, world, desk);
+        }
+
+        foreach (var root in tree.Roots) Visit(root, Matrix4x4.Identity, null);
+    }
+
+    check(wrong.Count == 0 && plates > 0 && signs > 0 && two > 0,
+        $"{plates} desks' names and {signs} signs, {two} of them on two lines: every letter faces out, in front of its plate and within it, the lines clear of each other; the tightest are « {tightest.Name} », {tightest.Edge * 1000:F1} mm from an edge, and « {tightest.Pair} », {tightest.Gap * 1000:F1} mm between lines{string.Concat(wrong.Distinct().Take(6).Select(w => "; " + w))}");
+}
 
 internal sealed class TestSurface(string mesh) : IDisposable
 {
