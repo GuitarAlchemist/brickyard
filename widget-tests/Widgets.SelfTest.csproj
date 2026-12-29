@@ -14,6 +14,8 @@
     <Compile Include="../scene/OfficeSelection.cs" Link="OfficeSelection.cs" />
     <Compile Include="../scene/WidgetPicking.cs" Link="WidgetPicking.cs" />
     <Compile Include="../scene/WallSource.cs" Link="WallSource.cs" />
+    <Compile Include="../scene/Lettering.cs" Link="Lettering.cs" />
+    <Compile Include="../scene/Splash.cs" Link="Splash.cs" />
     <None Include="testdata/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

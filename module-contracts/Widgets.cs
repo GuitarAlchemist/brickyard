@@ -79,7 +79,7 @@ public sealed record Widget(WidgetId Id, IReadOnlyList<WidgetParam> Params, Func
 // hold in all, and how many distinct meshes (widget and arguments) they need.
 public sealed record WidgetLimits(int MaxDepth, int MaxInstances, int MaxBoxes, int MaxText, int MaxMeshes)
 {
-    public static WidgetLimits Standard { get; } = new(8, 2048, 40000, 256, 512);
+    public static WidgetLimits Standard { get; } = new(8, 2048, 40000, 512, 512);
 
     // The surfaces' triangles in all.
     public int MaxTriangles { get; init; } = 120_000;

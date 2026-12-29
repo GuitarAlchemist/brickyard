@@ -185,5 +185,10 @@ internal static class HallShell
             "the walls stand beyond where the camera goes, and the ceiling above it");
         check(FloorLamps.All(p => lowShader.Contains($"vec2({p.X:0.0###}, {p.Y:0.0###})", StringComparison.Ordinal)),
             "the Low shader pools light under each lamp over the floor");
+        // Without RAYS (a GPU without ray queries, or --no-rays) the shader still calls what tells the streets from the
+        // hall: it did not compile there from 2026-11-17, those two standing among the traced functions.
+        var untraced = System.Text.RegularExpressions.Regex.Replace(lowShader, @"#ifdef RAYS.*?(#else|#endif)", "", System.Text.RegularExpressions.RegexOptions.Singleline);
+        check(untraced.Contains("bool outdoors(vec3 p)", StringComparison.Ordinal) && untraced.Contains("bool city()", StringComparison.Ordinal),
+            "the Low shader keeps the functions it needs without ray queries");
     }
 }

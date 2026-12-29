@@ -43,6 +43,7 @@ type hooks struct {
 	context    func(used, limit int)
 	gesture    func(g gesture) // a gesture a camera process posted (gesture.go)
 	remote     *remote         // another device's gateway (remote.go), or nil
+	opened     func()          // called once the port answers, or nil
 	lang       string          // the code of the language Delta speaks, for busy
 	logf       func(string, ...any)
 	maxCompact time.Duration // after which a compaction that no hook ended is taken as over
@@ -267,6 +268,9 @@ func (h *hooks) serve(addr string) {
 			continue
 		}
 		h.logf("hooks: listening on %s", addr)
+		if h.opened != nil {
+			h.opened()
+		}
 		h.logf("hooks: %v", http.Serve(l, h.handler()))
 		return
 	}

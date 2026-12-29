@@ -541,6 +541,46 @@ public sealed class OfficeModule : IOfficeModule
 
         return triangles;
     }
+
+    // A name within width and height about centre, its letters most high at most (an em): on one line, or cut at a space,
+    // a dash or another separator on two when they come out clearly larger so. A line longer than cut characters ends in
+    // an ellipsis, so that a long name keeps its beginning and, on two lines, its end as well.
+    internal static IEnumerable<TextPiece> Lettered(string name, SN.Vector3 centre, float width, float height, float most, int cut)
+    {
+        const float Line = 1.2f; // a line's height, in ems
+        string Cut(string s) => s.Length > cut ? s[..(cut - 1)] + "…" : s;
+        float Size(params string[] lines) => MathF.Min(MathF.Min(width / lines.Max(Ems), height / (Line * lines.Length)), most);
+        string[] best = [Cut(name)];
+        var size = Size(best);
+        var one = size;
+        for (var i = 1; i < name.Length - 1; i++)
+        {
+            if (!" -_/.:·".Contains(name[i])) continue;
+            // A separator between spaces goes with the break; any other stays at the end of its line.
+            string first = name[..(i + 1)].TrimEnd(), second = name[(i + 1)..].TrimStart();
+            if (first.EndsWith(" -", StringComparison.Ordinal) || first.EndsWith(" ·", StringComparison.Ordinal)) first = first[..^2].TrimEnd();
+            if (first.Length == 0 || second.Length == 0 || second[0] is '-' or '·') continue;
+            string[] two = [Cut(first), Cut(second)];
+            if (Size(two) is var s && s > MathF.Max(size, 1.15f * one)) (best, size) = (two, s);
+        }
+
+        for (var i = 0; i < best.Length; i++)
+        {
+            var up = (((best.Length - 1) * 0.5f) - i) * Line * size;
+            yield return new TextPiece(best[i], centre + new SN.Vector3(0f, up, 0f), MathF.Max(0.01f, Ems(best[i]) * size), Pale);
+        }
+    }
+
+    // About how wide a line of the host's semibold letters is, in ems.
+    private static float Ems(string line) => line.Sum(c => c switch
+    {
+        'i' or 'j' or 'l' or 'I' or ' ' or '.' or ',' or ':' or ';' or '\'' or '|' or '!' or '·' => 0.28f,
+        'f' or 'r' or 't' or '-' or '/' or '(' or ')' => 0.38f,
+        'm' or 'w' or 'M' or 'W' or '@' or '…' => 0.88f,
+        >= 'A' and <= 'Z' => 0.66f,
+        _ => 0.56f,
+    });
+
     private static UsePiece Lamp(string name, SN.Vector3 at, float w, float h, float d) => new(name, Block, SN.Matrix4x4.CreateTranslation(at), Size(w, h, d));
     private static BoxPiece B(float x, float y, float z, float w, float h, float d, SN.Vector3 color, uint material) => new(new(x, y, z), new(w, h, d), color, material);
     private static WidgetParam Metres(string name, double fallback) => new(name, fallback, 0.001, 2);
@@ -620,13 +660,11 @@ public sealed class OfficeModule : IOfficeModule
                 B(0, 0.08f, -0.14f, 0.03f, 0.16f, 0.03f, Steel, 3), B(0, 0.17f, -0.14f, 0.12f, 0.025f, 0.11f, Dark, 4),
             ], new Dictionary<string, SN.Matrix4x4> { ["seat"] = SN.Matrix4x4.CreateTranslation(0f, 0f, -0.14f) })),
 
-        // A name on the desk's front panel.
+        // A name on the desk's front panel, on two lines when that letters it larger (Lettered).
         new(Plate, [Text("name")],
             a =>
             {
-                var name = a.Text("name");
-                var shown = name.Length > 18 ? name[..17] + "…" : name;
-                return new([new TextPiece(shown, SN.Vector3.Zero, Math.Min(0.26f, 0.0165f * shown.Length), Pale)]);
+                return new([.. Lettered(a.Text("name"), SN.Vector3.Zero, 0.25f, 0.12f, 0.04f, 18)]);
             }),
 
         // A session's station: the desk, its name, a robot on the desk's seat, and the selection's mark above its head.
@@ -669,12 +707,10 @@ public sealed class OfficeModule : IOfficeModule
         new(Sign, [Text("title")],
             a =>
             {
-                var title = a.Text("title");
-                var wide = Math.Min(0.27f, 0.017f * title.Length);
                 return new([
                     B(0, 0.12f, 0, 0.025f, 0.24f, 0.025f, Steel, 3), B(0, 0.005f, 0, 0.14f, 0.01f, 0.1f, Steel, 3),
                     B(0, 0.3f, 0, 0.3f, 0.13f, 0.012f, Dark, 3), B(0, 0.369f, 0, 0.3f, 0.008f, 0.014f, Orange, 1),
-                    new TextPiece(title, new(0f, 0.3f, 0.0075f), Math.Max(0.02f, wide), Pale),
+                    .. Lettered(a.Text("title"), new(0f, 0.3f, 0.0075f), 0.27f, 0.11f, 0.05f, 40),
                 ]);
             }),
 

@@ -246,6 +246,20 @@ internal static unsafe class Stage
             return mix(at, last, clamp(w, 0.0, 1.0));
         }
 
+        // The city of Ottawa's draw (OttawaStreets), which Program marks with a glow of no light (alpha -1).
+        bool city()
+        {
+            return pc.glow.a < -0.5;
+        }
+
+        // Out in the streets: the city, wherever it stands round the hall, and whatever lies past the front wall.
+        bool outdoors(vec3 p)
+        {
+            // Halfway through the front wall (6.0 to 6.16): its inner face, at 6.0 give or take a rounding, stays inside;
+            // at 6.0 itself the sun of the streets speckled it.
+            return city() || p.z > 6.08;
+        }
+
         #ifdef RAYS
         layout(set = 0, binding = 4) uniform accelerationStructureEXT hallRays; // RayScene: last frame's meshes
 
@@ -278,20 +292,6 @@ internal static unsafe class Stage
         {
             t = normalize(cross(n, abs(n.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
             b = cross(n, t);
-        }
-
-        // The city of Ottawa's draw (OttawaStreets), which Program marks with a glow of no light (alpha -1).
-        bool city()
-        {
-            return pc.glow.a < -0.5;
-        }
-
-        // Out in the streets: the city, wherever it stands round the hall, and whatever lies past the front wall.
-        bool outdoors(vec3 p)
-        {
-            // Halfway through the front wall (6.0 to 6.16): its inner face, at 6.0 give or take a rounding, stays inside;
-            // at 6.0 itself the sun of the streets speckled it.
-            return city() || p.z > 6.08;
         }
 
         // The key light's share that reaches p: three rays into a light about 4° across, each pixel's turned its way.
@@ -4599,7 +4599,12 @@ internal static unsafe class Stage
             Guard("Gaia module frame", () =>
             {
                 gaiaModule?.PollAvailable(now);
-                if (gaiaModule is not null) gaiaModule.Bridge = moment.Gaia;
+                if (gaiaModule is not null)
+                {
+                    gaiaModule.Bridge = moment.Gaia;
+                    gaiaModule.BridgeSeen = moment.Gaia is "offline" or "unknown" ? GaiaPresence.Seen(moment.GaiaSeen, DateTimeOffset.Now, Words.Language) : "";
+                }
+
                 gaiaModule?.Advance(Words.Language);
             });
             Guard("agents' office frame", () =>
@@ -4778,7 +4783,7 @@ internal static unsafe class Stage
                     if (gaiaModule.Surface.Turning is { } planet)
                         Draw(cb, layout, planet, new Push(GaiaTurn.World(gaiaModule.Surface.Centre, gaiaTurns.GetValueOrDefault(GaiaTurn.Key)), viewProj, default));
                 }
-                else if (gaiaFallback is not null) Draw(cb, layout, gaiaFallback[GaiaPresence.Status], new Push(SN.Matrix4x4.Identity, viewProj, default));
+                else if (gaiaFallback is not null) Draw(cb, layout, gaiaFallback[GaiaPresence.Label(moment.Gaia, Words.Language)], new Push(SN.Matrix4x4.Identity, viewProj, default));
                 for (var i = 0; i < parts.Length; i++)
                 {
                     Draw(cb, layout, parts[i], new Push(worlds[i], viewProj, glows[i]));
